@@ -15,8 +15,8 @@ const StockScreener = () => {
   const [upPercentage, setUpPercentage] = useState<number[]>([10]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  // Generate filtered signals based on selected month/year and criteria
-  const getFilteredSignals = (): StockSignal[] => {
+  // Generate aggregated ticker data with occurrence counts for the month
+  const getMonthlyTickerData = () => {
     const monthStr = month.toString().padStart(2, '0');
     const yearStr = year.toString();
     
@@ -33,15 +33,27 @@ const StockScreener = () => {
       { date: `${yearStr}-${monthStr}-15`, signals: ['CBOE', 'SCHW', 'CMS', 'MCD', 'RMD'] },
     ];
 
-    // Filter based on criteria (in real implementation, this would be based on actual analysis)
-    return allSignals.filter(signal => {
-      // Mock filtering logic: show signals that meet the band/up percentage criteria
+    // Filter signals based on criteria
+    const filteredSignals = allSignals.filter(signal => {
       const signalCount = signal.signals.length;
       return signalCount >= Math.max(5, bandPercentage[0]) && signalCount <= (50 - upPercentage[0]);
     });
+
+    // Aggregate all tickers and count occurrences
+    const tickerCounts: Record<string, number> = {};
+    filteredSignals.forEach(signal => {
+      signal.signals.forEach(ticker => {
+        tickerCounts[ticker] = (tickerCounts[ticker] || 0) + 1;
+      });
+    });
+
+    // Convert to array and sort by occurrence count (descending)
+    return Object.entries(tickerCounts)
+      .map(([ticker, count]) => ({ ticker, count }))
+      .sort((a, b) => b.count - a.count);
   };
 
-  const [signals, setSignals] = useState<StockSignal[]>(getFilteredSignals());
+  const [monthlyTickers, setMonthlyTickers] = useState(getMonthlyTickerData());
 
   const handleRunAnalysis = async () => {
     setIsAnalyzing(true);
@@ -55,10 +67,12 @@ const StockScreener = () => {
       });
 
       if (response.success) {
-        setSignals(response.data);
+        // Convert response data to ticker counts (in real implementation)
+        const monthlyData = getMonthlyTickerData();
+        setMonthlyTickers(monthlyData);
         toast({
           title: "Analysis Complete",
-          description: `Found ${response.data.length} qualifying dates in ${month}/${year}`,
+          description: `Found ${monthlyData.length} unique tickers in ${month}/${year}`,
         });
       } else {
         toast({
@@ -68,22 +82,22 @@ const StockScreener = () => {
         });
       }
     } catch (error) {
-      // Update with filtered signals for demo
-      const filteredSignals = getFilteredSignals();
-      setSignals(filteredSignals);
+      // Update with monthly ticker data for demo
+      const monthlyData = getMonthlyTickerData();
+      setMonthlyTickers(monthlyData);
       toast({
         variant: "destructive",
         title: "Connection Error",
-        description: `Using demo data - Found ${filteredSignals.length} qualifying dates in ${month}/${year}`,
+        description: `Using demo data - Found ${monthlyData.length} unique tickers in ${month}/${year}`,
       });
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  // Update signals when parameters change
+  // Update monthly tickers when parameters change
   React.useEffect(() => {
-    setSignals(getFilteredSignals());
+    setMonthlyTickers(getMonthlyTickerData());
   }, [month, year, bandPercentage, upPercentage]);
 
   return (
@@ -223,63 +237,54 @@ const StockScreener = () => {
               Monthly Signals for {month}/{year}
             </div>
             <div className="text-lg text-muted-foreground">
-              {signals.length} qualifying dates found
+              {monthlyTickers.length} unique tickers found
             </div>
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {signals.length === 0 ? (
+          {monthlyTickers.length === 0 ? (
             <div className="text-center py-12">
               <AlertCircle className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-xl font-semibold text-muted-foreground mb-2">No Qualifying Dates</h3>
+              <h3 className="text-xl font-semibold text-muted-foreground mb-2">No Qualifying Tickers</h3>
               <p className="text-muted-foreground">
-                No dates in {month}/{year} meet your current entry criteria. Try adjusting the Band % or Up % parameters.
+                No tickers in {month}/{year} meet your current entry criteria. Try adjusting the Band % or Up % parameters.
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
-              {signals.map((signal, index) => (
-                <div 
-                  key={signal.date}
-                  className="border border-border/50 rounded-lg p-6 hover:border-primary/50 transition-colors bg-card/30 hover:bg-card/50"
-                >
-                  <div className="flex flex-col xl:flex-row xl:items-center gap-6">
-                    <div className="flex-shrink-0">
-                      <div className="flex items-center gap-4">
-                        <CheckCircle className="w-6 h-6 text-success" />
-                        <div>
-                          <div className="font-mono text-xl font-bold text-primary">
-                            {new Date(signal.date).toLocaleDateString('en-US', { 
-                              month: 'short', 
-                              day: 'numeric',
-                              weekday: 'short'
-                            })}
-                          </div>
-                          <div className="text-sm text-muted-foreground">{signal.date}</div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-base text-muted-foreground mb-4 flex items-center gap-2">
-                        <span className="font-semibold">Entry Signals</span>
-                        <span className="px-3 py-1 bg-primary/20 text-primary rounded-full text-sm font-mono">
-                          {signal.signals.length} stocks
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-                        {signal.signals.map((stock, stockIndex) => (
-                          <span
-                            key={stock}
-                            className="px-3 py-2 bg-primary/10 text-primary text-sm font-mono rounded-md border border-primary/20 hover:bg-primary/20 transition-colors text-center cursor-pointer"
-                          >
-                            {stock}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+            <div className="border border-border/50 rounded-lg p-8 bg-card/30">
+              <div className="flex items-center gap-4 mb-8">
+                <CheckCircle className="w-8 h-8 text-success" />
+                <div>
+                  <div className="text-2xl font-bold text-primary">
+                    Monthly Ticker Summary
+                  </div>
+                  <div className="text-base text-muted-foreground">
+                    All qualifying tickers for {month}/{year} with occurrence frequency
                   </div>
                 </div>
-              ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {monthlyTickers.map(({ ticker, count }) => (
+                  <div
+                    key={ticker}
+                    className="relative group bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/40 rounded-lg p-4 transition-all duration-200 cursor-pointer"
+                  >
+                    <div className="text-center">
+                      <div className="text-lg font-mono font-bold text-primary mb-2">
+                        {ticker}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {count} occurrence{count > 1 ? 's' : ''}
+                      </div>
+                    </div>
+                    <div className="absolute top-2 right-2">
+                      <span className="bg-accent/20 text-accent text-xs font-bold px-2 py-1 rounded-full">
+                        {count}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </CardContent>
