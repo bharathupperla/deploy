@@ -16,8 +16,9 @@ import { toast } from "@/hooks/use-toast";
 import stockApiService from "@/services/stockApi";
 
 const StockScreener = () => {
-  const [month, setMonth] = useState<number>(1);
-  const [year, setYear] = useState<number>(2025);
+  // ✅ month & year now allow null for clearing/typing
+  const [month, setMonth] = useState<number | null>(1);
+  const [year, setYear] = useState<number | null>(2025);
   const [bandPercentage, setBandPercentage] = useState<number[]>([5]);
   const [upPercentage, setUpPercentage] = useState<number[]>([10]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -27,8 +28,11 @@ const StockScreener = () => {
   >([]);
 
   const handleRunAnalysis = async () => {
+    const finalMonth = month ?? 1;
+    const finalYear = year ?? 2025;
+
     // ✅ Validate input before running
-    if (year < 1900 || year > 2100 || isNaN(year)) {
+    if (finalYear < 1900 || finalYear > 2100 || isNaN(finalYear)) {
       setError("Please enter a valid 4-digit year.");
       toast({
         variant: "destructive",
@@ -37,7 +41,7 @@ const StockScreener = () => {
       });
       return;
     }
-    if (month < 1 || month > 12 || isNaN(month)) {
+    if (finalMonth < 1 || finalMonth > 12 || isNaN(finalMonth)) {
       setError("Please enter a valid month (1-12).");
       toast({
         variant: "destructive",
@@ -51,8 +55,8 @@ const StockScreener = () => {
     setError(null);
     try {
       const response: any = await stockApiService.runAnalysis({
-        month,
-        year,
+        month: finalMonth,
+        year: finalYear,
         bandPercentage: bandPercentage[0],
         upPercentage: upPercentage[0],
       });
@@ -65,7 +69,7 @@ const StockScreener = () => {
 
       toast({
         title: "Analysis Complete",
-        description: `Found ${monthlyData.length} unique tickers for ${month}/${year}`,
+        description: `Found ${monthlyData.length} unique tickers for ${finalMonth}/${finalYear}`,
       });
     } catch (err: any) {
       setMonthlyTickers([]);
@@ -96,6 +100,7 @@ const StockScreener = () => {
         <CardContent className="space-y-10">
           {/* Input Controls */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
+            {/* Month Input */}
             <div className="space-y-3">
               <Label htmlFor="month" className="text-base font-semibold">
                 Select Month (MM)
@@ -105,11 +110,26 @@ const StockScreener = () => {
                 type="number"
                 min={1}
                 max={12}
-                value={month}
-                onChange={(e) => setMonth(parseInt(e.target.value) || 1)}
+                value={month ?? ""} // ✅ allow empty display
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "") {
+                    setMonth(null);
+                  } else {
+                    const n = parseInt(val, 10);
+                    if (!Number.isNaN(n)) {
+                      setMonth(Math.min(Math.max(n, 1), 12));
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  if (month === null) setMonth(1); // default to 1 on blur
+                }}
                 className="bg-input/50 border-border/70 focus:border-primary transition-colors text-lg h-12"
               />
             </div>
+
+            {/* Year Input */}
             <div className="space-y-3">
               <Label htmlFor="year" className="text-base font-semibold">
                 Select Year (YYYY)
@@ -119,11 +139,32 @@ const StockScreener = () => {
                 type="number"
                 min={2020}
                 max={2030}
-                value={year}
-                onChange={(e) => setYear(parseInt(e.target.value) || 2025)}
+                value={year ?? ""}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "") {
+                    setYear(null); // allow clearing
+                  } else {
+                    const n = parseInt(val, 10);
+                    if (!Number.isNaN(n)) {
+                      setYear(n); // don't clamp yet — just store what user typed
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  if (year === null) {
+                    setYear(2025); // default on blur
+                  } else if (year < 2020) {
+                    setYear(2020);
+                  } else if (year > 2030) {
+                    setYear(2030);
+                  }
+                }}
                 className="bg-input/50 border-border/70 focus:border-primary transition-colors text-lg h-12"
               />
             </div>
+
+            {/* Band % */}
             <div className="space-y-3">
               <Label className="text-base font-semibold">Band % (±)</Label>
               <div className="px-4 py-3 bg-input/50 border border-border/70 rounded-md h-12 flex items-center">
@@ -132,6 +173,8 @@ const StockScreener = () => {
                 </span>
               </div>
             </div>
+
+            {/* Up % */}
             <div className="space-y-3">
               <Label className="text-base font-semibold">Up % (+)</Label>
               <div className="px-4 py-3 bg-input/50 border border-border/70 rounded-md h-12 flex items-center">
@@ -199,12 +242,12 @@ const StockScreener = () => {
               {isAnalyzing ? (
                 <>
                   <Activity className="w-6 h-6 mr-3 animate-spin" />
-                  Analyzing {month}/{year}...
+                  Analyzing {month ?? 1}/{year ?? 2025}...
                 </>
               ) : (
                 <>
                   <TrendingUp className="w-6 h-6 mr-3" />
-                  Run Analysis for {month}/{year}
+                  Run Analysis for {month ?? 1}/{year ?? 2025}
                 </>
               )}
             </Button>
@@ -218,7 +261,7 @@ const StockScreener = () => {
           <CardTitle className="flex items-center justify-between">
             <div className="flex items-center gap-4 text-2xl font-bold">
               <Calendar className="w-8 h-8 text-accent" />
-              Monthly Signals for {month}/{year}
+              Monthly Signals for {month ?? 1}/{year ?? 2025}
             </div>
             <div className="text-lg text-muted-foreground">
               {monthlyTickers.length} unique tickers found

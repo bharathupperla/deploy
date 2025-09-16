@@ -17,7 +17,6 @@ const DashboardHeader = () => {
             <span className="px-3 py-1 bg-success/20 text-success rounded-full border border-success/30">
               Live Data
             </span>
-            <span>Connected to Python Backend</span>
           </div>
         </div>
       </div>
