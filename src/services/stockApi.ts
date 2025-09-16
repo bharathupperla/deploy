@@ -19,7 +19,7 @@ export interface AnalysisResponse {
 }
 
 // Configuration for Python backend
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 
 class StockApiService {
   private async makeRequest<T>(
@@ -27,10 +27,10 @@ class StockApiService {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
-    
+
     const response = await fetch(url, {
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
         ...options.headers,
       },
       ...options,
@@ -44,73 +44,24 @@ class StockApiService {
   }
 
   async runAnalysis(params: AnalysisRequest): Promise<AnalysisResponse> {
-    try {
-      const response = await this.makeRequest<AnalysisResponse>('/api/stock-analysis', {
-        method: 'POST',
-        body: JSON.stringify(params),
-      });
-      return response;
-    } catch (error) {
-      console.error('Analysis request failed:', error);
-      // Return mock data for development
-      return this.getMockAnalysis();
-    }
+    // Convert month + year to MM/YYYY format for backend
+    const monthYear = `${params.month.toString().padStart(2, "0")}/${params.year}`;
+
+    // Build GET request with query parameters
+    const endpoint = `/api/analyze?month_year=${monthYear}&band_pct=${params.bandPercentage}&up_pct=${params.upPercentage}`;
+
+    return this.makeRequest<AnalysisResponse>(endpoint);
   }
 
   async getHistoricalSignals(days: number = 30): Promise<StockSignal[]> {
-    try {
-      const response = await this.makeRequest<{ data: StockSignal[] }>(
-        `/api/historical-signals?days=${days}`
-      );
-      return response.data;
-    } catch (error) {
-      console.error('Historical signals request failed:', error);
-      return this.getMockSignals();
-    }
+    const response = await this.makeRequest<{ data: StockSignal[] }>(
+      `/api/historical-signals?days=${days}`
+    );
+    return response.data;
   }
 
   async getStockDetails(symbol: string): Promise<any> {
-    try {
-      const response = await this.makeRequest(`/api/stock/${symbol}`);
-      return response;
-    } catch (error) {
-      console.error(`Stock details request failed for ${symbol}:`, error);
-      return null;
-    }
-  }
-
-  // Mock data for development/demo purposes
-  private getMockAnalysis(): AnalysisResponse {
-    return {
-      success: true,
-      data: this.getMockSignals(),
-      message: 'Analysis completed successfully (mock data)'
-    };
-  }
-
-  private getMockSignals(): StockSignal[] {
-    return [
-      {
-        date: '2025-01-02',
-        signals: ['ABBV', 'AFL', 'ALLE', 'BRK-B', 'BRO', 'CBOE', 'CMS', 'CTSH', 'D', 'DTE', 'DUK', 'EIX', 'ERIE', 'FRT', 'GNRC', 'HIG', 'HUBB', 'IRM', 'LOW', 'MAS', 'PNW', 'PGR', 'RTX', 'RMD', 'SPGI', 'SHW', 'WRB', 'GWW', 'WDAY']
-      },
-      {
-        date: '2025-01-03',
-        signals: ['ABBV', 'ALLE', 'BRK-B', 'BRO', 'CARR', 'CAT', 'CBOE', 'CMS', 'CTSH', 'DVA', 'D', 'DTE', 'EIX', 'ERIE', 'FRT', 'GNRC', 'HIG', 'LOW', 'MAS', 'PNW', 'RTX', 'RMD', 'SHW', 'URI', 'WRB', 'GWW', 'WDAY']
-      },
-      {
-        date: '2025-01-06',
-        signals: ['ABBV', 'AFL', 'ALLE', 'LNT', 'ALL', 'BRK-B', 'BRO', 'BXP', 'CAT', 'CBOE', 'CMS', 'DVA', 'DTE', 'EIX', 'ERIE', 'HIG', 'IRM', 'L', 'LOW', 'MAS', 'PNW', 'PGR', 'DGX', 'RTX', 'SHW', 'VTR', 'GWW', 'WDAY']
-      },
-      {
-        date: '2025-01-07',
-        signals: ['AFL', 'LNT', 'ALL', 'BRK-B', 'BRO', 'BXP', 'CARR', 'CAT', 'CBOE', 'CMS', 'DVA', 'DE', 'DTE', 'EIX', 'FDS', 'HIG', 'HD', 'J', 'LOW', 'MAS', 'MCD', 'PGR', 'RTX', 'SHW', 'TYL', 'VTR', 'WRB', 'WDAY']
-      },
-      {
-        date: '2025-01-08',
-        signals: ['BXP', 'CAT', 'CBOE', 'CMS', 'DVA', 'DE', 'D', 'DTE', 'FDS', 'IT', 'GNRC', 'HIG', 'HD', 'LOW', 'MAS', 'MCD', 'RTX', 'SRE', 'SHW', 'WRB', 'WDAY']
-      }
-    ];
+    return this.makeRequest(`/api/stock/${symbol}`);
   }
 }
 
